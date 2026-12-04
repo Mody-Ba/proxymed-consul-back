@@ -21,9 +21,14 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /**
+     * Le type JSON est force : sans cela, un 404 sur un endpoint PDF appele avec
+     * "Accept: application/pdf" (cas de Swagger et du telechargement d'une fiche signee de suivi)
+     * ne pourrait pas renvoyer ce message.
+     */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), "Ressource introuvable", ex.getMessage(),
                         ex.getDetails()));
     }
