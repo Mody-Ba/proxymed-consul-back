@@ -1,6 +1,7 @@
 package com.proxymed.suivi.security;
 
 import com.proxymed.support.FabriqueBadge;
+import com.proxymed.support.PdfDeTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -12,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,12 +23,13 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
  * Endpoints de la Fiche 2 (visites de suivi, constantes, traitements, fiches signees) : reserves au
  * medecin senior. ADMIN, MEDECIN_JUNIOR et UTILISATEUR recoivent 403, un appel sans badge 401.
- * Exception : l'impression en lot, reservee a l'admin.
+ * Exceptions : l'impression en lot et l'import des fiches signees scannees, reserves a l'admin.
  * Pour le senior, seul compte ici que l'acces soit accorde (ni 401 ni 403) : les ids sont
  * aleatoires, le code metier (404...) est verifie par les tests d'integration de chaque endpoint.
  */
@@ -96,6 +99,27 @@ class SecuriteVisiteSuiviIntegrationTest {
         assertThat(statut(methode, url, corps, null)).as("%s %s sans badge", methode, url).isEqualTo(401);
         assertThat(statut(methode, url, corps, fabriqueBadge.bearer("MEDECIN_SENIOR")))
                 .as("%s %s avec le role MEDECIN_SENIOR", methode, url).isNotIn(401, 403);
+    }
+
+    /**
+     * Import des fiches scannees de la Fiche 2 : admin seulement, comme l'import de la Fiche 1.
+     * Pour l'admin, seul compte que l'acces soit accorde (ici 422 : PDF sans QR code).
+     */
+    @Test
+    void importFichesSigneesSuivi_reserveALAdmin() throws Exception {
+        String url = "/api/visites-suivi/fiches-signees/import";
+        MockMultipartFile fichier = new MockMultipartFile("fichier", "fiche.pdf", MediaType.APPLICATION_PDF_VALUE,
+                PdfDeTest.pdfAvecQr((String) null));
+        for (String role : List.of("MEDECIN_SENIOR", "MEDECIN_JUNIOR", "UTILISATEUR")) {
+            assertThat(mockMvc.perform(multipart(url).file(fichier)
+                            .header(HttpHeaders.AUTHORIZATION, fabriqueBadge.bearer(role)))
+                    .andReturn().getResponse().getStatus()).as("POST %s avec le role %s", url, role).isEqualTo(403);
+        }
+        assertThat(mockMvc.perform(multipart(url).file(fichier)).andReturn().getResponse().getStatus())
+                .as("POST %s sans badge", url).isEqualTo(401);
+        assertThat(mockMvc.perform(multipart(url).file(fichier)
+                        .header(HttpHeaders.AUTHORIZATION, fabriqueBadge.bearer("ADMIN")))
+                .andReturn().getResponse().getStatus()).as("POST %s avec le role ADMIN", url).isNotIn(401, 403);
     }
 
     private int statut(HttpMethod methode, String url, String corps, String badge) throws Exception {
