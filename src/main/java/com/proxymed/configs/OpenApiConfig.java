@@ -22,8 +22,9 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("PROXYMED API")
-                        .description("Fiche 1 : evaluation medicale initiale d'eligibilite. Toutes les adresses "
-                                + "demandent le badge (JWT) delivre par le service d'authentification")
+                        .description("Fiche 1 : evaluation medicale initiale d'eligibilite. Fiche 2 : visites de "
+                                + "suivi mensuel a domicile (constantes, traitements, fiches signees, impression en lot). "
+                                + "Toutes les adresses demandent le badge (JWT) delivre par le service d'authentification")
                         .version("1.0.0"))
                 .components(new Components().addSecuritySchemes(SCHEMA_BADGE,
                         new SecurityScheme()

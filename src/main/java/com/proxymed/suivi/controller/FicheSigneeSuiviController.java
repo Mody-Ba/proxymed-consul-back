@@ -33,8 +33,8 @@ import java.util.UUID;
  * Fiches de visite de suivi signees, consultees par le medecin senior. La liste du dossier patient
  * a un chemin propre (fiches-signees-suivi) : GET /api/patients/{id}/fiches-signees est celui des
  * fiches de la Fiche 1. L'import des fiches scannees, par l'admin comme celui de la Fiche 1, a lui
- * aussi un chemin propre (visites-suivi/fiches-signees/import) ; il reste unitaire (un fichier par
- * appel, partie "fichier"), comme dans l'ancien service de la Fiche 2.
+ * aussi un chemin propre (visites-suivi/fiches-signees/import). Il est unitaire (un fichier par
+ * appel, partie "fichier"), alors que celui de la Fiche 1 est en lot.
  */
 @RestController
 @RequestMapping("/api")

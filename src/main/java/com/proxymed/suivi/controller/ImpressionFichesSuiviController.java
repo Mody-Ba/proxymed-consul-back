@@ -28,7 +28,8 @@ import java.util.stream.Collectors;
 /**
  * Impression en lot de fiches de suivi vierges par l'admin. L'admin ne lit aucune donnee
  * medicale : la reponse ne contient que le PDF (identite + QR) et les ids des visites creees.
- * Seul endpoint de la Fiche 2 ouvert au role ADMIN.
+ * Avec l'import des fiches signees du suivi, l'un des deux seuls endpoints de la Fiche 2 ouverts au
+ * role ADMIN (et a lui seul).
  */
 @RestController
 @RequestMapping("/api/visites")

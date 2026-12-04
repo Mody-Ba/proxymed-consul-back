@@ -73,7 +73,7 @@ class SecuriteVisiteSuiviIntegrationTest {
     }
 
     /**
-     * Seul endpoint de la Fiche 2 ouvert a l'admin, et a lui seul : le senior lui-meme recoit 403
+     * Ouvert a l'admin seul (comme l'import des fiches signees du suivi) : le senior lui-meme recoit 403
      * (l'impression en lot ne porte que l'identite du patient, c'est une tache administrative).
      */
     @Test

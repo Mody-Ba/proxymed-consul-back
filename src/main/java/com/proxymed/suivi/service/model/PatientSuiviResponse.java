@@ -7,8 +7,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Patient (table de la Fiche 1) tel qu'imbrique dans une visite de suivi : meme forme JSON que
- * dans l'ancien service de la Fiche 2, pour que le front n'ait rien a changer.
+ * Patient (table de la Fiche 1) tel qu'imbrique dans une visite de suivi. Forme JSON propre aux
+ * ecrans de la Fiche 2, distincte du PatientResponse de la Fiche 1 : ne pas l'aligner sans adapter le front.
  */
 @Builder(toBuilder = true)
 public record PatientSuiviResponse(

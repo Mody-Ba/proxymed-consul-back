@@ -12,8 +12,8 @@ import java.util.Objects;
 /**
  * Construit le texte encode dans le QR code de la Fiche 2 : {"type":"FICHE_2_SUIVI","patientId":...,
  * "visiteId":...}. Le type distingue cette fiche de celle de la Fiche 1 (FICHE_1_CONSULTATION_INITIALE),
- * que l'import de la Fiche 1 est seul a accepter. Format inchange depuis l'ancien service de la Fiche 2 :
- * les fiches deja imprimees restent lisibles.
+ * que l'import de la Fiche 1 est seul a accepter. Ce format ne doit pas changer : les fiches deja
+ * imprimees doivent rester lisibles a l'import.
  */
 @Component
 public class GenerateurContenuQrSuivi {

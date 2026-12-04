@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Texte du QR code de la Fiche 2 (format inchange depuis l'ancien service, type FICHE_2_SUIVI).
+ * Texte du QR code de la Fiche 2 (type FICHE_2_SUIVI ; format fige pour les fiches deja imprimees).
  * La lecture de ce texte (import des fiches scannees) est testee avec son lecteur.
  */
 class GenerateurContenuQrSuiviTest {

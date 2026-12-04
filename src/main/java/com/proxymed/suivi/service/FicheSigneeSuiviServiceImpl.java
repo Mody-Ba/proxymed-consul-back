@@ -30,7 +30,7 @@ import java.util.UUID;
  * delegue au mapper DB.
  * A l'import, aucun id n'est fourni : la visite est lue dans le QR code du PDF scanne
  * (DetecteurQrPdf de la Fiche 1, puis LecteurContenuQrSuivi), puis recoupee avec le patient du QR.
- * Import unitaire (un fichier par appel), comme dans l'ancien service de la Fiche 2.
+ * Import unitaire (un fichier par appel), alors que celui de la Fiche 1 est en lot.
  */
 @Service
 @RequiredArgsConstructor
