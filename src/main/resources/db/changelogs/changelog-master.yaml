@@ -38,3 +38,12 @@ databaseChangeLog:
   - include:
       file: db/changelogs/013-frequence-visites-senior.sql
       relativeToChangelogFile: false
+  - include:
+      file: db/changelogs/014-medecin-telephone.sql
+      relativeToChangelogFile: false
+  - include:
+      file: db/changelogs/015-create-visite-suivi-tables.sql
+      relativeToChangelogFile: false
+  - include:
+      file: db/changelogs/016-create-fiche-signee-suivi-table.sql
+      relativeToChangelogFile: false

@@ -1,0 +1,141 @@
+--liquibase formatted sql
+
+-- Fusion Fiche 2 (visite de suivi mensuel a domicile) dans ce service : schema de la Fiche 2 dans
+-- son etat final (changelogs 003, 005 a 009 et 012 de proxymed-suivi), sans la table patient ni la
+-- table medecin de la Fiche 2 : la visite pointe vers les patients et les medecins de la Fiche 1.
+-- Les medecins sont facultatifs : la visite vierge est creee a l'impression, avant d'etre attribuee.
+
+--changeset Mody:015-1-create-visite-suivi
+CREATE TABLE visite_suivi
+(
+    id                       UUID                     NOT NULL,
+    patient_id               UUID                     NOT NULL,
+    numero_visite            INTEGER                  NOT NULL,
+    -- Section 1 : identification de la visite
+    date_visite              DATE,
+    heure_arrivee            TIME,
+    heure_depart             TIME,
+    adresse_visite           VARCHAR(255),
+    medecin_junior_id        BIGINT,
+    medecin_senior_id        BIGINT,
+    contact_senior           VARCHAR(255),
+    contact_senior_joignable BOOLEAN,
+    type_visite              VARCHAR(30),
+    statut                   VARCHAR(20)              NOT NULL DEFAULT 'BROUILLON',
+    -- Section 2 : etat general
+    etat_general             VARCHAR(40),
+    etat_general_precision   TEXT,
+    plainte_principale       TEXT,
+    evenements_precision     TEXT,
+    -- Section 3 : surveillance (appel du medecin senior)
+    heure_appel_senior       TIME,
+    heure_reponse_senior     TIME,
+    decision_appel_senior    TEXT,
+    -- Section 4 : examen clinique cible
+    examen_cardiovasculaire  TEXT,
+    examen_respiratoire      TEXT,
+    examen_neurologique      TEXT,
+    examen_digestif_autre    TEXT,
+    examen_cutane            TEXT,
+    -- Section 5 : observance
+    observance_traitement    VARCHAR(40),
+    raisons_non_observance   TEXT,
+    -- Section 6 : education therapeutique
+    themes_autres_precision  TEXT,
+    comprehension_patient    VARCHAR(40),
+    statut_plan_prevention   VARCHAR(40),
+    -- Section 7 : bilan social et coordination DASS
+    situation_sociale        VARCHAR(40),
+    problemes_sociaux        TEXT,
+    signalement_dass         BOOLEAN,
+    heure_contact_dass       TIME,
+    -- Section 8 : conclusion
+    decision                 VARCHAR(40),
+    resume_clinique          TEXT,
+    date_envoi_compte_rendu  TIMESTAMP,
+    moyen_transmission       VARCHAR(40),
+    prochaine_visite_date    DATE,
+    -- Section 9 : signatures et validation
+    date_signature_junior    TIMESTAMP WITH TIME ZONE,
+    date_visa_senior         TIMESTAMP WITH TIME ZONE,
+    date_signature_patient   TIMESTAMP WITH TIME ZONE,
+    signataire_patient       VARCHAR(20),
+    date_saisie_dmi          DATE,
+    saisie_dmi_par           VARCHAR(255),
+    date_creation            TIMESTAMP WITH TIME ZONE NOT NULL,
+    date_mise_a_jour         TIMESTAMP WITH TIME ZONE NOT NULL,
+    CONSTRAINT visite_suivi_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_visite_suivi_patient FOREIGN KEY (patient_id) REFERENCES patient (id),
+    CONSTRAINT fk_visite_suivi_medecin_junior FOREIGN KEY (medecin_junior_id) REFERENCES medecin (id),
+    CONSTRAINT fk_visite_suivi_medecin_senior FOREIGN KEY (medecin_senior_id) REFERENCES medecin (id),
+    -- Le numero de visite est un cumul par patient : deux visites du meme patient ne peuvent
+    -- pas porter le meme numero (garde-fou en cas de creations simultanees).
+    CONSTRAINT visite_suivi_patient_numero_key UNIQUE (patient_id, numero_visite)
+);
+
+--changeset Mody:015-2-index-visite-suivi-statut
+CREATE INDEX idx_visite_suivi_statut ON visite_suivi (statut);
+
+--changeset Mody:015-3-create-visite-signe-alerte-clinique
+CREATE TABLE visite_signe_alerte_clinique
+(
+    visite_id UUID        NOT NULL,
+    signe     VARCHAR(40) NOT NULL,
+    CONSTRAINT visite_signe_alerte_clinique_pkey PRIMARY KEY (visite_id, signe),
+    CONSTRAINT fk_signe_alerte_visite FOREIGN KEY (visite_id) REFERENCES visite_suivi (id)
+);
+
+--changeset Mody:015-4-create-visite-evenement-intercurrent
+CREATE TABLE visite_evenement_intercurrent
+(
+    visite_id UUID        NOT NULL,
+    evenement VARCHAR(40) NOT NULL,
+    CONSTRAINT visite_evenement_intercurrent_pkey PRIMARY KEY (visite_id, evenement),
+    CONSTRAINT fk_evenement_intercurrent_visite FOREIGN KEY (visite_id) REFERENCES visite_suivi (id)
+);
+
+--changeset Mody:015-5-create-visite-theme-aborde
+CREATE TABLE visite_theme_aborde
+(
+    visite_id UUID        NOT NULL,
+    theme     VARCHAR(40) NOT NULL,
+    CONSTRAINT visite_theme_aborde_pkey PRIMARY KEY (visite_id, theme),
+    CONSTRAINT fk_theme_aborde_visite FOREIGN KEY (visite_id) REFERENCES visite_suivi (id)
+);
+
+--changeset Mody:015-6-create-constante-visite
+-- Section 3.1 : grille des constantes vitales (une mesure par type et par creneau).
+-- L'alerte n'est pas stockee : elle est recalculee a chaque lecture a partir des seuils.
+CREATE TABLE constante_visite
+(
+    id                 BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    visite_id          UUID          NOT NULL,
+    type               VARCHAR(20)   NOT NULL,
+    creneau            VARCHAR(10)   NOT NULL,
+    valeur             NUMERIC(7, 2) NOT NULL,
+    -- Renseignee pour la tension arterielle seulement (valeur porte alors la systolique).
+    valeur_diastolique NUMERIC(7, 2),
+    heure_mesure       TIME,
+    CONSTRAINT constante_visite_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_constante_visite_visite FOREIGN KEY (visite_id) REFERENCES visite_suivi (id),
+    CONSTRAINT constante_visite_visite_type_creneau_key UNIQUE (visite_id, type, creneau)
+);
+
+--changeset Mody:015-7-create-traitement-visite
+-- Section 5 : tableau des traitements en cours (une ligne par medicament).
+CREATE TABLE traitement_visite
+(
+    id                 BIGINT GENERATED BY DEFAULT AS IDENTITY NOT NULL,
+    visite_id          UUID         NOT NULL,
+    medicament         VARCHAR(255) NOT NULL,
+    posologie          VARCHAR(255),
+    voie               VARCHAR(100),
+    observant          BOOLEAN,
+    probleme           BOOLEAN,
+    probleme_precision TEXT,
+    CONSTRAINT traitement_visite_pkey PRIMARY KEY (id),
+    CONSTRAINT fk_traitement_visite_visite FOREIGN KEY (visite_id) REFERENCES visite_suivi (id)
+);
+
+--changeset Mody:015-8-index-traitement-visite
+CREATE INDEX idx_traitement_visite_visite ON traitement_visite (visite_id);
