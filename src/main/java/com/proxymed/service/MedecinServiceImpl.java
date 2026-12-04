@@ -2,9 +2,11 @@ package com.proxymed.service;
 
 import com.proxymed.entity.Medecin;
 import com.proxymed.enums.RoleMedecin;
+import com.proxymed.exception.MedecinRattacheException;
 import com.proxymed.exception.RegleGestionException;
 import com.proxymed.exception.ResourceNotFoundException;
 import com.proxymed.service.model.MedecinModel;
+import com.proxymed.suivi.repository.VisiteSuiviRepository;
 import com.proxymed.repository.ConsultationRepository;
 import com.proxymed.repository.MedecinRepository;
 import com.proxymed.service.mappers.MedecinMapper;
@@ -27,6 +29,7 @@ public class MedecinServiceImpl implements MedecinService {
 
     private final MedecinRepository medecinRepository;
     private final ConsultationRepository consultationRepository;
+    private final VisiteSuiviRepository visiteSuiviRepository;
     private final StructureService structureService;
     private final MedecinMapper medecinMapper;
 
@@ -66,6 +69,10 @@ public class MedecinServiceImpl implements MedecinService {
         if (consultationRepository.existsByMedecinSeniorIdOrMedecinJuniorAffecteId(id, id)) {
             throw new RegleGestionException(
                     "Impossible de supprimer ce medecin : il est rattache a au moins une consultation");
+        }
+        if (visiteSuiviRepository.existsByMedecinJuniorIdOrMedecinSeniorId(id, id)) {
+            throw new MedecinRattacheException(
+                    "Impossible de supprimer ce medecin : il est rattache a au moins une visite de suivi");
         }
         medecinRepository.delete(medecin);
     }

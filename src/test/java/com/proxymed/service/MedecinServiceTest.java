@@ -11,6 +11,7 @@ import com.proxymed.repository.StructureRepository;
 import com.proxymed.service.mappers.MedecinMapper;
 import com.proxymed.service.model.MedecinModel;
 import com.proxymed.service.model.StructureModel;
+import com.proxymed.suivi.repository.VisiteSuiviRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,13 +38,15 @@ class MedecinServiceTest {
     private StructureRepository structureRepository;
     @Mock
     private StructureService structureService;
+    @Mock
+    private VisiteSuiviRepository visiteSuiviRepository;
 
     private MedecinService medecinService;
 
     @BeforeEach
     void setUp() {
-        medecinService = new MedecinServiceImpl(medecinRepository, consultationRepository, structureService,
-                new MedecinMapper(structureRepository));
+        medecinService = new MedecinServiceImpl(medecinRepository, consultationRepository, visiteSuiviRepository,
+                structureService, new MedecinMapper(structureRepository));
         lenient().when(medecinRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 

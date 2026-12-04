@@ -16,4 +16,7 @@ public interface VisiteSuiviRepository extends JpaRepository<VisiteSuivi, UUID> 
     List<VisiteSuivi> findByPatientIdOrderByNumeroVisiteDesc(UUID patientId);
 
     List<VisiteSuivi> findByStatutOrderByDateSignatureJuniorAsc(StatutVisite statut);
+
+    /** Le medecin est-il junior ou senior d'au moins une visite (refus de sa suppression) ? */
+    boolean existsByMedecinJuniorIdOrMedecinSeniorId(Long medecinJuniorId, Long medecinSeniorId);
 }

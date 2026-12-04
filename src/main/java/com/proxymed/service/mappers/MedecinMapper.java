@@ -54,6 +54,7 @@ public class MedecinMapper {
                 .role(entity.getRole())
                 .structureRattachementId(structure != null ? structure.getId() : null)
                 .structureRattachementLibelle(structure != null ? structure.getLibelle() : null)
+                .telephone(entity.getTelephone())
                 .build();
     }
 }
