@@ -22,6 +22,7 @@ import com.proxymed.suivi.service.model.LigneGrilleConstantesModel;
 import com.proxymed.suivi.service.model.TraitementVisiteModel;
 import com.proxymed.suivi.service.model.VisiteSuiviModel;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +63,7 @@ public class VisiteSuiviServiceImpl implements VisiteSuiviService {
     private final PatientService patientService;
     private final MedecinService medecinService;
     private final VisiteSuiviMapper visiteSuiviMapper;
+    private final PdfGenerationSuiviService pdfGenerationSuiviService;
 
     @Override
     public VisiteSuiviModel findById(UUID id) {
@@ -208,6 +210,11 @@ public class VisiteSuiviServiceImpl implements VisiteSuiviService {
                 .stream().map(this::toModel).toList();
     }
 
+
+    @Override
+    public Resource genererPdf(UUID id) {
+        return pdfGenerationSuiviService.genererFicheVisite(findById(id));
+    }
 
     @Override
     public void verifierModifiable(UUID id) {

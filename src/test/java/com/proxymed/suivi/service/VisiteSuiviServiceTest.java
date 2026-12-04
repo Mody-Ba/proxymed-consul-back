@@ -40,8 +40,11 @@ import com.proxymed.suivi.service.model.VisiteSuiviModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -81,6 +84,8 @@ class VisiteSuiviServiceTest {
     private MedecinService medecinService;
     @Mock
     private StructureRepository structureRepository;
+    @Mock
+    private PdfGenerationSuiviService pdfGenerationSuiviService;
 
     private VisiteSuiviService visiteSuiviService;
 
@@ -99,7 +104,7 @@ class VisiteSuiviServiceTest {
                         new com.proxymed.suivi.service.mappers.TraitementVisiteMapper(visiteSuiviRepository));
 
         visiteSuiviService = new VisiteSuiviServiceImpl(
-                visiteSuiviRepository, patientService, medecinService, visiteDbMapper);
+                visiteSuiviRepository, patientService, medecinService, visiteDbMapper, pdfGenerationSuiviService);
 
         patient = Patient.builder().id(UUID.randomUUID()).numeroDossierProxymed("PXM-2026-0002")
                 .nomComplet("Abdoulaye Fall").dateNaissance(LocalDate.now().minusYears(57)).sexe(Sexe.M).build();
@@ -671,6 +676,32 @@ class VisiteSuiviServiceTest {
 
         assertThat(resultat.dateSaisieDmi()).isEqualTo(LocalDate.of(2026, 10, 6));
         assertThat(resultat.saisieDmiPar()).isEqualTo("Dr Ndiaye");
+    }
+
+    @Test
+    void genererPdf_transmetLaFicheCompleteAuGenerateur() {
+        VisiteSuivi visite = visiteComplete();
+        visite.getConstantes().add(constante(visite, TypeConstante.FC, CreneauMesure.H_PLUS_1, "130", null));
+        when(visiteSuiviRepository.findById(visite.getId())).thenReturn(Optional.of(visite));
+        Resource pdf = new ByteArrayResource("%PDF-".getBytes());
+        when(pdfGenerationSuiviService.genererFicheVisite(any())).thenReturn(pdf);
+
+        assertThat(visiteSuiviService.genererPdf(visite.getId())).isSameAs(pdf);
+
+        ArgumentCaptor<VisiteSuiviModel> fiche = ArgumentCaptor.forClass(VisiteSuiviModel.class);
+        verify(pdfGenerationSuiviService).genererFicheVisite(fiche.capture());
+        assertThat(fiche.getValue().id()).isEqualTo(visite.getId());
+        assertThat(fiche.getValue().alerteDeclenchee()).isTrue();
+        assertThat(fiche.getValue().constantes()).hasSize(9);
+    }
+
+    @Test
+    void genererPdf_rejette_siVisiteIntrouvable() {
+        UUID id = UUID.randomUUID();
+        when(visiteSuiviRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> visiteSuiviService.genererPdf(id)).isInstanceOf(ResourceNotFoundException.class);
+        verify(pdfGenerationSuiviService, never()).genererFicheVisite(any());
     }
 
     @Test

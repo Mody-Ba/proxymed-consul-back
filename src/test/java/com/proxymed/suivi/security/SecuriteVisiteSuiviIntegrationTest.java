@@ -1,6 +1,7 @@
 package com.proxymed.suivi.security;
 
 import com.proxymed.support.FabriqueBadge;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Endpoints de la Fiche 2 (visites de suivi, constantes, traitements, fiches signees) : reserves au
  * medecin senior. ADMIN, MEDECIN_JUNIOR et UTILISATEUR recoivent 403, un appel sans badge 401.
+ * Exception : l'impression en lot, reservee a l'admin.
  * Pour le senior, seul compte ici que l'acces soit accorde (ni 401 ni 403) : les ids sont
  * aleatoires, le code metier (404...) est verifie par les tests d'integration de chaque endpoint.
  */
@@ -63,7 +65,25 @@ class SecuriteVisiteSuiviIntegrationTest {
                 Arguments.of(HttpMethod.PUT, "/api/visites/" + VISITE + "/traitements/1", "{}"),
                 Arguments.of(HttpMethod.DELETE, "/api/visites/" + VISITE + "/traitements/1", null),
                 Arguments.of(HttpMethod.GET, "/api/patients/" + PATIENT + "/fiches-signees-suivi", null),
-                Arguments.of(HttpMethod.GET, "/api/visites/" + VISITE + "/fiche-signee", null));
+                Arguments.of(HttpMethod.GET, "/api/visites/" + VISITE + "/fiche-signee", null),
+                Arguments.of(HttpMethod.GET, "/api/visites/" + VISITE + "/pdf", null));
+    }
+
+    /**
+     * Seul endpoint de la Fiche 2 ouvert a l'admin, et a lui seul : le senior lui-meme recoit 403
+     * (l'impression en lot ne porte que l'identite du patient, c'est une tache administrative).
+     */
+    @Test
+    void impressionLot_reserveeALAdmin() throws Exception {
+        String url = "/api/visites/impression-lot";
+        String corps = "{\"numerosDossierProxymed\":[\"PXM-INCONNU\"]}";
+        for (String role : List.of("MEDECIN_SENIOR", "MEDECIN_JUNIOR", "UTILISATEUR")) {
+            assertThat(statut(HttpMethod.POST, url, corps, fabriqueBadge.bearer(role)))
+                    .as("POST %s avec le role %s", url, role).isEqualTo(403);
+        }
+        assertThat(statut(HttpMethod.POST, url, corps, null)).as("POST %s sans badge", url).isEqualTo(401);
+        assertThat(statut(HttpMethod.POST, url, corps, fabriqueBadge.bearer("ADMIN")))
+                .as("POST %s avec le role ADMIN (numero inconnu)", url).isEqualTo(404);
     }
 
     @ParameterizedTest(name = "{0} {1}")
