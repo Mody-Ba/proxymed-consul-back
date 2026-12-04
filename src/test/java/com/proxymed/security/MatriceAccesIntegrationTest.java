@@ -18,6 +18,17 @@ import com.proxymed.repository.FicheSigneeRepository;
 import com.proxymed.repository.MedecinRepository;
 import com.proxymed.repository.PatientRepository;
 import com.proxymed.support.FabriqueBadge;
+import com.proxymed.suivi.entity.ConstanteVisite;
+import com.proxymed.suivi.entity.FicheSigneeSuivi;
+import com.proxymed.suivi.entity.TraitementVisite;
+import com.proxymed.suivi.entity.VisiteSuivi;
+import com.proxymed.suivi.enums.CreneauMesure;
+import com.proxymed.suivi.enums.StatutVisite;
+import com.proxymed.suivi.enums.TypeConstante;
+import com.proxymed.suivi.repository.ConstanteVisiteRepository;
+import com.proxymed.suivi.repository.FicheSigneeSuiviRepository;
+import com.proxymed.suivi.repository.TraitementVisiteRepository;
+import com.proxymed.suivi.repository.VisiteSuiviRepository;
 import com.proxymed.support.PdfDeTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,6 +46,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -56,6 +68,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * MEDECIN_SENIOR, UTILISATEUR, sans badge), le statut attendu. Un role autorise obtient un 2xx (ou
  * le code metier indique), un role non autorise 403, un appel sans badge 401. Le junior n'est
  * autorise nulle part. Chaque cas tourne dans sa propre transaction, annulee a la fin.
+ * Fiche 2 fusionnee (visites de suivi) : SENIOR seul pour les donnees medicales, ADMIN seul pour
+ * l'impression en lot et l'import des fiches signees du suivi.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -87,6 +101,14 @@ class MatriceAccesIntegrationTest {
     private FicheSigneeRepository ficheSigneeRepository;
     @Autowired
     private DemandeConsultationRepository demandeConsultationRepository;
+    @Autowired
+    private VisiteSuiviRepository visiteSuiviRepository;
+    @Autowired
+    private ConstanteVisiteRepository constanteVisiteRepository;
+    @Autowired
+    private TraitementVisiteRepository traitementVisiteRepository;
+    @Autowired
+    private FicheSigneeSuiviRepository ficheSigneeSuiviRepository;
 
     private UUID patientId;
     private UUID visiteBrouillon;
@@ -95,6 +117,13 @@ class MatriceAccesIntegrationTest {
     private UUID visiteARenvoyer;
     private Long medecinId;
     private UUID demandeId;
+    private String numeroDossier;
+    private Long seniorId;
+    private Long juniorId;
+    private UUID suiviBrouillon;
+    private UUID suiviTerminee;
+    private Long constanteId;
+    private Long traitementId;
 
     /**
      * Une ligne de la matrice : la requete (construite sur les donnees du test), les roles autorises
@@ -177,7 +206,54 @@ class MatriceAccesIntegrationTest {
                         t -> patch("/api/demandes-consultation/" + t.demandeId + "/accepter"), Set.of(SENIOR), SUCCES),
                 new Ligne("PATCH /api/demandes-consultation/{id}/refuser",
                         t -> json(patch("/api/demandes-consultation/" + t.demandeId + "/refuser"), "{\"motifRefus\":\"Hors zone\"}"),
-                        Set.of(SENIOR), SUCCES));
+                        Set.of(SENIOR), SUCCES),
+
+                // --- Fiche 2 (visites de suivi), donnees medicales : SENIOR seul ---
+                new Ligne("POST /api/patients/{id}/visites (suivi)", t -> json(post("/api/patients/" + t.patientId + "/visites"),
+                        "{\"medecinJuniorId\":" + t.juniorId + ",\"medecinSeniorId\":" + t.seniorId + "}"), Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/patients/{id}/visites (suivi)", t -> get("/api/patients/" + t.patientId + "/visites"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/{id} (suivi)", t -> get("/api/visites/" + t.suiviBrouillon), Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/en-attente-visa (suivi)", t -> get("/api/visites/en-attente-visa"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("PUT /api/visites/{id} (suivi)", t -> json(put("/api/visites/" + t.suiviBrouillon),
+                        "{\"adresseVisite\":\"Medina\"}"), Set.of(SENIOR), SUCCES),
+                new Ligne("POST /api/visites/{id}/terminer (suivi, fiche incomplete, 400)",
+                        t -> post("/api/visites/" + t.suiviBrouillon + "/terminer"), Set.of(SENIOR), 400),
+                new Ligne("POST /api/visites/{id}/viser (suivi)", t -> post("/api/visites/" + t.suiviTerminee + "/viser"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("POST /api/visites/{id}/signature-patient (suivi)",
+                        t -> json(post("/api/visites/" + t.suiviTerminee + "/signature-patient"), "{\"signataire\":\"PATIENT\"}"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/{id}/pdf (suivi)", t -> get("/api/visites/" + t.suiviBrouillon + "/pdf"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("POST /api/visites/{id}/constantes (suivi)", t -> json(post("/api/visites/" + t.suiviBrouillon + "/constantes"),
+                        "{\"type\":\"FC\",\"creneau\":\"H_PLUS_1\",\"valeur\":80}"), Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/{id}/constantes (suivi)", t -> get("/api/visites/" + t.suiviBrouillon + "/constantes"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("DELETE /api/visites/{id}/constantes/{id} (suivi)",
+                        t -> delete("/api/visites/" + t.suiviBrouillon + "/constantes/" + t.constanteId), Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/{id}/traitements (suivi)", t -> get("/api/visites/" + t.suiviBrouillon + "/traitements"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("POST /api/visites/{id}/traitements (suivi)", t -> json(post("/api/visites/" + t.suiviBrouillon + "/traitements"),
+                        "{\"medicament\":\"Amlodipine\"}"), Set.of(SENIOR), SUCCES),
+                new Ligne("PUT /api/visites/{id}/traitements/{id} (suivi)",
+                        t -> json(put("/api/visites/" + t.suiviBrouillon + "/traitements/" + t.traitementId), "{\"posologie\":\"5 mg\"}"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("DELETE /api/visites/{id}/traitements/{id} (suivi)",
+                        t -> delete("/api/visites/" + t.suiviBrouillon + "/traitements/" + t.traitementId), Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/patients/{id}/fiches-signees-suivi", t -> get("/api/patients/" + t.patientId + "/fiches-signees-suivi"),
+                        Set.of(SENIOR), SUCCES),
+                new Ligne("GET /api/visites/{id}/fiche-signee (suivi, scan)", t -> get("/api/visites/" + t.suiviTerminee + "/fiche-signee"),
+                        Set.of(SENIOR), SUCCES),
+
+                // --- Fiche 2, administratif (identite seulement) : ADMIN seul ---
+                new Ligne("POST /api/visites/impression-lot (suivi)", t -> json(post("/api/visites/impression-lot"),
+                        "{\"numerosDossierProxymed\":[\"" + t.numeroDossier + "\"]}"), Set.of(ADMIN), SUCCES),
+                new Ligne("POST /api/visites-suivi/fiches-signees/import", t -> multipart("/api/visites-suivi/fiches-signees/import")
+                        .file(new MockMultipartFile("fichier", "scan-suivi.pdf", "application/pdf", PdfDeTest.pdfAvecQr(
+                                "{\"type\":\"FICHE_2_SUIVI\",\"patientId\":\"" + t.patientId + "\",\"visiteId\":\"" + t.suiviBrouillon + "\"}"))),
+                        Set.of(ADMIN), SUCCES));
     }
 
     static Stream<Arguments> matrice() {
@@ -186,8 +262,9 @@ class MatriceAccesIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        numeroDossier = "DOS-MAT-" + System.nanoTime();
         patientId = patientRepository.save(Patient.builder()
-                .numeroDossierProxymed("DOS-MAT-" + System.nanoTime()).nomComplet("Patient Matrice")
+                .numeroDossierProxymed(numeroDossier).nomComplet("Patient Matrice")
                 .dateNaissance(LocalDate.of(1951, 2, 3)).sexe(Sexe.M).couvertureSociale(CouvertureSociale.CMU)
                 .build()).getId();
         Medecin senior = medecinRepository.save(Medecin.builder().nom("Diop").prenom("Awa")
@@ -204,6 +281,40 @@ class MatriceAccesIntegrationTest {
         demandeId = demandeConsultationRepository.save(DemandeConsultation.builder()
                 .demandeurId(UUID.randomUUID()).nomPatient("Awa").pourProche(false).motif("Fievre")
                 .statut(StatutDemandeConsultation.EN_ATTENTE).dateCreation(Instant.now()).build()).getId();
+        donneesFiche2(senior);
+    }
+
+    /**
+     * Fiche 2 : une visite en brouillon (avec une constante et un traitement) et une visite
+     * terminee portant sa fiche signee scannee.
+     */
+    private void donneesFiche2(Medecin senior) {
+        seniorId = senior.getId();
+        Medecin junior = medecinRepository.save(Medecin.builder().nom("Fall").prenom("Modou")
+                .numeroOrdre("JUN-MAT-" + System.nanoTime()).role(RoleMedecin.JUNIOR).build());
+        juniorId = junior.getId();
+        VisiteSuivi brouillon = visiteSuivi(senior, junior, 1, StatutVisite.BROUILLON);
+        suiviBrouillon = brouillon.getId();
+        VisiteSuivi terminee = visiteSuivi(senior, junior, 2, StatutVisite.TERMINEE);
+        suiviTerminee = terminee.getId();
+        constanteId = constanteVisiteRepository.save(ConstanteVisite.builder().visite(brouillon)
+                .type(TypeConstante.FC).creneau(CreneauMesure.H0).valeur(new BigDecimal("72")).build()).getId();
+        traitementId = traitementVisiteRepository.save(TraitementVisite.builder().visite(brouillon)
+                .medicament("Metformine").build()).getId();
+        byte[] scan = PdfDeTest.pdfAvecQr((String) null);
+        ficheSigneeSuiviRepository.save(FicheSigneeSuivi.builder().visite(terminee)
+                .nomFichier("scan-suivi.pdf").typeContenu("application/pdf").tailleOctets(scan.length)
+                .dateImport(Instant.now()).contenu(scan).build());
+    }
+
+    private VisiteSuivi visiteSuivi(Medecin senior, Medecin junior, int numero, StatutVisite statut) {
+        return visiteSuiviRepository.save(VisiteSuivi.builder()
+                .patient(patientRepository.getReferenceById(patientId))
+                .medecinSenior(senior).medecinJunior(junior)
+                .numeroVisite(numero).statut(statut)
+                .dateSignatureJunior(statut == StatutVisite.BROUILLON ? null : Instant.now())
+                .dateCreation(Instant.now()).dateMiseAJour(Instant.now())
+                .build());
     }
 
     @ParameterizedTest(name = "{0} / {1}")
