@@ -1,12 +1,5 @@
 package com.proxymed.service;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.WriterException;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.proxymed.service.model.ConsultationModel;
 import com.proxymed.service.model.RapportFicheModel;
@@ -31,7 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.time.ZoneId;
 import java.util.Arrays;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,7 +40,6 @@ public class PdfGenerationService {
     static final String TEMPLATE_FICHE_CONSULTATION = "fiche-consultation";
     static final String TEMPLATE_RAPPORT_FICHE = "rapport-fiche";
     private static final byte[] SIGNATURE_PDF = "%PDF-".getBytes(StandardCharsets.US_ASCII);
-    private static final int TAILLE_QR_CODE_PX = 300;
 
     private final ITemplateEngine templateEngine;
     private final GenerateurContenuQr generateurContenuQr;
@@ -150,18 +141,7 @@ public class PdfGenerationService {
     }
 
     String genererQrCodeBase64(String contenu) {
-        try {
-            BitMatrix matrice = new QRCodeWriter().encode(
-                    contenu, BarcodeFormat.QR_CODE, TAILLE_QR_CODE_PX, TAILLE_QR_CODE_PX,
-                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.MARGIN, 1));
-            ByteArrayOutputStream png = new ByteArrayOutputStream();
-            MatrixToImageWriter.writeToStream(matrice, "PNG", png);
-            return Base64.getEncoder().encodeToString(png.toByteArray());
-        } catch (WriterException e) {
-            throw new IllegalStateException("Impossible de generer le QR code : " + contenu, e);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ImageQrCode.enBase64(contenu);
     }
 
     private void convertirEnPdf(String html, OutputStream pdf) {

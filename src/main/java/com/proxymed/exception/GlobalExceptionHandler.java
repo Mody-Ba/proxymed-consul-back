@@ -21,10 +21,16 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /**
+     * Le type JSON est force : sans cela, un 404 sur un endpoint PDF appele avec
+     * "Accept: application/pdf" (cas de Swagger et du telechargement d'une fiche signee de suivi)
+     * ne pourrait pas renvoyer ce message.
+     */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), "Ressource introuvable", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(MediaType.APPLICATION_JSON)
+                .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), "Ressource introuvable", ex.getMessage(),
+                        ex.getDetails()));
     }
 
     /**
@@ -43,7 +49,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RegleGestionException.class)
     public ResponseEntity<ErrorResponse> handleRegleGestion(RegleGestionException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Regle de gestion non respectee", ex.getMessage()));
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Regle de gestion non respectee", ex.getMessage(),
+                        ex.getDetails()));
     }
 
     @ExceptionHandler(ConflitEtatException.class)
@@ -62,6 +69,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDemandeDejaTraitee(DemandeDejaTraiteeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(HttpStatus.CONFLICT.value(), "Demande deja traitee", ex.getMessage()));
+    }
+
+    @ExceptionHandler(MedecinRattacheException.class)
+    public ResponseEntity<ErrorResponse> handleMedecinRattache(MedecinRattacheException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(HttpStatus.CONFLICT.value(), "Medecin rattache", ex.getMessage()));
     }
 
     @ExceptionHandler(PatientExistantException.class)

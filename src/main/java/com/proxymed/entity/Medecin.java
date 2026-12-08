@@ -51,4 +51,11 @@ public class Medecin {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "structure_rattachement_id")
     private Structure structureRattachement;
+
+    /**
+     * Imprime sur la fiche de visite de suivi (Fiche 2). Volontairement absent de
+     * MedecinRequest/MedecinResponse : la creation et la modification d'un medecin ne le touchent pas.
+     */
+    @Column(length = 30)
+    private String telephone;
 }
